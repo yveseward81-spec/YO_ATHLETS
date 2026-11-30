@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YO ATHLETS — Activation de compte</title>
+    <style>
+        body { background-color: #1E1E2E; color: #CDD6F4; font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .card { background-color: #181825; padding: 30px; border-radius: 12px; border: 1px solid #313244; width: 100%; max-width: 400px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        h2 { color: #89B4FA; margin-top: 0; }
+        .error { background-color: #F38BA8; color: #11111B; padding: 10px; border-radius: 6px; font-weight: bold; margin-bottom: 15px; }
+        input[type="password"] { width: 100%; padding: 10px; margin: 8px 0 16px 0; border-radius: 6px; border: 1px solid #313244; background-color: #313244; color: #CDD6F4; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background-color: #89B4FA; color: #11111B; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
+        button:hover { background-color: #B4BEFE; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>YO ATHLETS</h2>
+        {% if error %}
+            <div class="error">{{ error }}</div>
+        {% endif %}
+
+        {% if token %}
+            <p>Bonjour <strong>{{ name }}</strong>, définissez votre mot de passe pour finaliser l'activation de votre compte ({{ email }}).</p>
+            <form action="/activate" method="post">
+                <input type="hidden" name="token" value="{{ token }}">
+                
+                <label>Nouveau mot de passe :</label>
+                <input type="password" name="password" required>
+                
+                <label>Confirmer le mot de passe :</label>
+                <input type="password" name="confirm_password" required>
+                
+                <button type="submit">Activer mon compte</button>
+            </form>
+        {% endif %}
+    </div>
+</body>
+</html>
