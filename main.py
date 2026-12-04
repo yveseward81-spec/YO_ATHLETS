@@ -1,4 +1,8 @@
 ﻿# main.py
+from dotenv import load_dotenv
+
+load_dotenv()
+
 import sys
 import os
 import ctypes

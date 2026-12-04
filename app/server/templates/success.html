@@ -5,16 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Compte Activé — YO ATHLETS</title>
     <style>
-        body { background-color: #1E1E2E; color: #CDD6F4; font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
-        .card { background-color: #181825; padding: 30px; border-radius: 12px; border: 1px solid #313244; width: 100%; max-width: 400px; text-align: center; }
+        body { background-color: #1E1E2E; color: #CDD6F4; font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 16px; }
+        .card { background-color: #181825; padding: 32px; border-radius: 12px; border: 1px solid #313244; width: 100%; max-width: 440px; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
         h2 { color: #A6E3A1; margin-top: 0; }
+        p { line-height: 1.5; }
+        .actions { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+        .btn { display: block; padding: 12px 18px; border-radius: 6px; font-weight: bold; text-decoration: none; }
+        .btn-primary { background-color: #89B4FA; color: #11111B; }
+        .btn-primary:hover { background-color: #B4BEFE; }
+        .btn-secondary { background-color: #313244; color: #CDD6F4; }
+        .btn-secondary:hover { background-color: #45475A; }
     </style>
 </head>
 <body>
     <div class="card">
         <h2>✅ Compte Activé !</h2>
         <p>Félicitations <strong>{{ name }}</strong>, votre compte YO ATHLETS est maintenant prêt.</p>
-        <p>Vous pouvez à présent lancer l'application YO ATHLETS et vous connecter avec vos identifiants.</p>
+        <p>Vous pouvez à présent installer l'application sur votre téléphone et vous connecter avec vos identifiants.</p>
+        <div class="actions">
+            {% if download_url %}
+                <a href="{{ download_url }}" class="btn btn-primary">Télécharger l'application</a>
+            {% endif %}
+            <a href="/#installation" class="btn btn-secondary">Voir le guide Android &amp; iPhone</a>
+        </div>
     </div>
 </body>
 </html>

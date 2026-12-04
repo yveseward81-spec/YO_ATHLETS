@@ -7,3 +7,5 @@ dist/
 .env
 database/*.db
 *.db
+
+storage/media/
