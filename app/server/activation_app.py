@@ -7,6 +7,8 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Form
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from huggingface_hub import hf_hub_download
+from app.services.db_sync import pull_db, push_db
 
 load_dotenv()
 
@@ -18,6 +20,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(BASE_DIR))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
 DB_PATH = os.path.join(PROJECT_ROOT, "database", "yo_athlets.db")
 
+pull_db()
+
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 
@@ -26,7 +30,59 @@ def get_download_url() -> str:
     return os.getenv("APP_DOWNLOAD_URL", "").strip()
 
 
+def sync_and_ensure_db() -> None:
+    """Télécharge yo_athlets.db depuis Hugging Face vers DB_PATH et crée les tables si absentes."""
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    pull_db()
+
+    repo_id = os.getenv("HF_DB_REPO_ID", "").strip()
+    hf_token = os.getenv("HF_TOKEN", "").strip() or None
+    if repo_id:
+        try:
+            hf_hub_download(
+                repo_id=repo_id,
+                filename="yo_athlets.db",
+                repo_type="dataset",
+                token=hf_token,
+                local_dir=os.path.dirname(DB_PATH),
+                local_dir_use_symlinks=False,
+                force_download=True,
+            )
+        except Exception:
+            pass
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS athlete_invitations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL,
+            athlete_name TEXT,
+            token TEXT UNIQUE NOT NULL,
+            expires_at TEXT NOT NULL,
+            status TEXT DEFAULT 'pending'
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT UNIQUE NOT NULL,
+            full_name TEXT,
+            password_hash TEXT NOT NULL,
+            role TEXT DEFAULT 'athlete',
+            is_active INTEGER DEFAULT 1
+        )
+        """
+    )
+    conn.commit()
+    conn.close()
+
+
 def get_db():
+    sync_and_ensure_db()
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
@@ -186,6 +242,7 @@ async def process_activation(
 
         conn.commit()
         conn.close()
+        push_db()
 
         return templates.TemplateResponse(
             request=request,
