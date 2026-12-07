@@ -36,7 +36,10 @@ def get_download_url() -> str:
 def sync_and_ensure_db() -> None:
     """Télécharge yo_athlets.db depuis Hugging Face vers DB_PATH et crée les tables si absentes."""
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    pull_db()
+    try:
+        pull_db()
+    except Exception as exc:
+        print(f"Avertissement pull_db dans sync_and_ensure_db : {exc}")
 
     repo_id = os.getenv("HF_DB_REPO_ID", "").strip()
     hf_token = os.getenv("HF_TOKEN", "").strip() or None
@@ -51,8 +54,8 @@ def sync_and_ensure_db() -> None:
                 local_dir_use_symlinks=False,
                 force_download=True,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"Avertissement hf_hub_download dans sync_and_ensure_db : {exc}")
 
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
