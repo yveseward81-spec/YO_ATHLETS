@@ -20,7 +20,10 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(BASE_DIR))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
 DB_PATH = os.path.join(PROJECT_ROOT, "database", "yo_athlets.db")
 
-pull_db()
+try:
+    pull_db()
+except Exception as exc:
+    print(f"Avertissement pull_db au démarrage : {exc}")
 
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
