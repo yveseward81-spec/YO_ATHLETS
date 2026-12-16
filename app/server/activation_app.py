@@ -260,7 +260,8 @@ async def process_activation(
 
         conn.commit()
         conn.close()
-        push_db()
+        ok_push, msg_push = push_db()
+        print(f"POST /activate push_db -> ok={ok_push}, msg={msg_push}")
 
         return templates.TemplateResponse(
             request=request,
@@ -275,3 +276,4 @@ async def process_activation(
             content=f"<h3>Erreur lors de la validation :</h3><p>{str(e)}</p>",
             status_code=500,
         )
+
