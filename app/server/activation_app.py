@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sqlite3
 import secrets
 import hashlib
@@ -29,35 +29,10 @@ templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 
 def get_download_url() -> str:
-    """Retourne l'URL de téléchargement configurée dans .env (vide tant qu'elle n'est pas publiée)."""
     return os.getenv("APP_DOWNLOAD_URL", "").strip()
 
 
-def sync_and_ensure_db() -> None:
-    """Télécharge yo_athlets.db depuis Hugging Face vers DB_PATH et crée les tables si absentes."""
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    try:
-        pull_db()
-    except Exception as exc:
-        print(f"Avertissement pull_db dans sync_and_ensure_db : {exc}")
-
-    repo_id = os.getenv("HF_DB_REPO_ID", "").strip()
-    hf_token = os.getenv("HF_TOKEN", "").strip() or None
-    if repo_id:
-        try:
-            hf_hub_download(
-                repo_id=repo_id,
-                filename="yo_athlets.db",
-                repo_type="dataset",
-                token=hf_token,
-                local_dir=os.path.dirname(DB_PATH),
-                local_dir_use_symlinks=False,
-                force_download=True,
-            )
-        except Exception as exc:
-            print(f"Avertissement hf_hub_download dans sync_and_ensure_db : {exc}")
-
-    conn = sqlite3.connect(DB_PATH)
+def ensure_tables(conn: sqlite3.Connection) -> None:
     cursor = conn.cursor()
     cursor.execute(
         """
@@ -84,18 +59,45 @@ def sync_and_ensure_db() -> None:
         """
     )
     conn.commit()
+
+
+def sync_and_ensure_db(force_refresh: bool = False) -> None:
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    if force_refresh or not os.path.exists(DB_PATH):
+        try:
+            pull_db()
+        except Exception as exc:
+            print(f"Avertissement pull_db dans sync_and_ensure_db : {exc}")
+
+        repo_id = os.getenv("HF_DB_REPO_ID", "").strip()
+        hf_token = os.getenv("HF_TOKEN", "").strip() or None
+        if repo_id:
+            try:
+                hf_hub_download(
+                    repo_id=repo_id,
+                    filename="yo_athlets.db",
+                    repo_type="dataset",
+                    token=hf_token,
+                    local_dir=os.path.dirname(DB_PATH),
+                    local_dir_use_symlinks=False,
+                    force_download=True,
+                )
+            except Exception as exc:
+                print(f"Avertissement hf_hub_download dans sync_and_ensure_db : {exc}")
+
+    conn = sqlite3.connect(DB_PATH)
+    ensure_tables(conn)
     conn.close()
 
 
-def get_db():
-    sync_and_ensure_db()
+def get_db(force_refresh: bool = False):
+    sync_and_ensure_db(force_refresh=force_refresh)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
 
 def hash_password(password: str, salt_hex: str) -> str:
-    """Hache le mot de passe avec le salt en utilisant SHA-256 (PBKDF2)."""
     salt = bytes.fromhex(salt_hex)
     pwd_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100000)
     return f"{salt_hex}${pwd_hash.hex()}"
@@ -125,12 +127,18 @@ async def show_landing_page(request: Request):
 @app.get("/activate", response_class=HTMLResponse)
 async def show_activation_page(request: Request, token: str):
     try:
-        conn = get_db()
+        conn = get_db(force_refresh=False)
         cursor = conn.cursor()
-
         cursor.execute("SELECT * FROM athlete_invitations WHERE token = ?", (token,))
         invitation = cursor.fetchone()
         conn.close()
+
+        if not invitation:
+            conn = get_db(force_refresh=True)
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM athlete_invitations WHERE token = ?", (token,))
+            invitation = cursor.fetchone()
+            conn.close()
 
         if not invitation:
             return templates.TemplateResponse(
@@ -199,11 +207,17 @@ async def process_activation(
         )
 
     try:
-        conn = get_db()
+        conn = get_db(force_refresh=False)
         cursor = conn.cursor()
-
         cursor.execute("SELECT * FROM athlete_invitations WHERE token = ?", (token,))
         invitation = cursor.fetchone()
+
+        if not invitation:
+            conn.close()
+            conn = get_db(force_refresh=True)
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM athlete_invitations WHERE token = ?", (token,))
+            invitation = cursor.fetchone()
 
         if not invitation or invitation["status"] == "activated":
             conn.close()
@@ -216,13 +230,11 @@ async def process_activation(
         salt_hex = secrets.token_hex(16)
         password_hashed = hash_password(password, salt_hex)
 
-        # 1. Mise à jour du statut d'invitation
         cursor.execute(
             "UPDATE athlete_invitations SET status = 'activated' WHERE token = ?",
             (token,),
         )
 
-        # 2. Création ou mise à jour du compte dans users
         existing_user = cursor.execute(
             "SELECT id FROM users WHERE email = ?",
             (invitation["email"],),
